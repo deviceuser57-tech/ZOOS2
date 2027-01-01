@@ -2,6 +2,7 @@ import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from 'dotenv';
+import { getSupabaseAdmin } from './src/lib/supabaseAdmin';
 
 dotenv.config();
 
@@ -238,6 +239,22 @@ async function startServer() {
       console.error('[AI Enhance Error]', error);
       res.status(500).json({ error: error.message || 'Failed to enhance description' });
     }
+  });
+
+  // Health & integration status (no secrets exposed)
+  app.get('/api/health', async (_req, res) => {
+    const supabase = getSupabaseAdmin();
+    let db: 'connected' | 'not_configured' | 'error' = 'not_configured';
+    if (supabase) {
+      const { error } = await supabase.from('locations').select('id', { head: true, count: 'exact' });
+      db = error ? 'error' : 'connected';
+    }
+    res.json({
+      status: 'ok',
+      supabase: db,
+      gemini: !!process.env.GEMINI_API_KEY,
+      uptime: process.uptime(),
+    });
   });
 
   // Vite Middleware
