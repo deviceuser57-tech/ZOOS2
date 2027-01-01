@@ -73,29 +73,6 @@ DO $$ BEGIN CREATE TYPE notification_status AS ENUM ('queued','sent','delivered'
 CREATE OR REPLACE FUNCTION public.set_updated_at() RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $$ LANGUAGE plpgsql;
 
--- Staff role check for RLS (security definer to avoid recursion on user_roles)
-CREATE OR REPLACE FUNCTION public.is_staff() RETURNS BOOLEAN AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.user_roles ur
-    JOIN auth.users u ON u.id = ur.user_id
-    WHERE ur.user_id = auth.uid()
-      AND ur.role IN ('owner','admin','inventory_manager','cashier')
-      AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
-  );
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
-
-CREATE OR REPLACE FUNCTION public.has_staff_role(r staff_role) RETURNS BOOLEAN AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = auth.uid() AND ur.role = r
-      AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
-  );
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
-
-CREATE OR REPLACE FUNCTION public.is_owner_or_admin() RETURNS BOOLEAN AS $$
-  SELECT public.has_staff_role('owner') OR public.has_staff_role('admin');
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
-
 -- Generates human order numbers: ZE-YYYYMM-##### (sequence-backed)
 CREATE SEQUENCE IF NOT EXISTS public.order_number_seq START 1;
 CREATE OR REPLACE FUNCTION public.next_order_number() RETURNS TEXT AS $$
@@ -191,6 +168,31 @@ CREATE TABLE IF NOT EXISTS public.business_settings (
   updated_by UUID REFERENCES auth.users(id),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Staff role check for RLS (security definer to avoid recursion on user_roles)
+-- NOTE: defined here (after user_roles exists) because Postgres validates
+-- LANGUAGE sql function bodies at creation time.
+CREATE OR REPLACE FUNCTION public.is_staff() RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles ur
+    JOIN auth.users u ON u.id = ur.user_id
+    WHERE ur.user_id = auth.uid()
+      AND ur.role IN ('owner','admin','inventory_manager','cashier')
+      AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+  );
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
+
+CREATE OR REPLACE FUNCTION public.has_staff_role(r staff_role) RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles ur
+    WHERE ur.user_id = auth.uid() AND ur.role = r
+      AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+  );
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
+
+CREATE OR REPLACE FUNCTION public.is_owner_or_admin() RETURNS BOOLEAN AS $$
+  SELECT public.has_staff_role('owner') OR public.has_staff_role('admin');
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
 -- ==============================================================================
 -- 4. PRODUCT CATALOG
