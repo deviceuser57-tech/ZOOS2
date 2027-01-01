@@ -545,7 +545,7 @@ export const AiImageStudioModal: React.FC = () => {
                   </label>
                   <button 
                     type="button" 
-                    onClick={handleRefineContent} 
+                    onClick={() => handleRefineContent()} 
                     disabled={isRefining}
                     className="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/30"
                   >

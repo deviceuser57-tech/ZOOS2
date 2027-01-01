@@ -29,6 +29,8 @@ export const DropshipOpsPortal: React.FC = () => {
     suppliers,
     addProductFromSupplier,
     setActiveView,
+    setAiStudioSelectedProduct,
+    setIsAiStudioModalOpen,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<'orders' | 'importer' | 'calculator' | 'suppliers'>('orders');
