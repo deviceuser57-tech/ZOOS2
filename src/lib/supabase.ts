@@ -1,4 +1,5 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -11,15 +12,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+// Cookie-backed session via @supabase/ssr — the Express server can read the same
+// session cookies later for server-side auth checks on API routes.
 export const supabase: SupabaseClient | null =
   supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey, {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true,
-        },
-      })
+    ? createBrowserClient(supabaseUrl, supabaseAnonKey)
     : null;
 
 export const isSupabaseConfigured = supabase !== null;

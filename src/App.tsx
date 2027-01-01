@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { StoreProvider, useStore } from './context/StoreContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthModal } from './components/AuthModal';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ProductCard } from './components/ProductCard';
@@ -21,7 +23,54 @@ import { CompatibilityFinder } from './components/CompatibilityFinder';
 import { Footer } from './components/Footer';
 import { useOrderOutboxProcessor } from './hooks/useOrderOutboxProcessor';
 import { useWhatsAppNotifications } from './hooks/useWhatsAppNotifications';
-import { Smartphone, Headphones, Watch, Filter, ArrowLeftRight, Cpu } from 'lucide-react';
+import { Smartphone, Headphones, Watch, Filter, ArrowLeftRight, Cpu, ShieldAlert, Loader2, Lock } from 'lucide-react';
+
+/** Gates staff-only views (admin portal, dropship ops, POS) behind a real staff session. */
+const StaffOnlyView: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { lang } = useStore();
+  const { isStaff, loading, user, setIsAuthModalOpen } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24 text-slate-400">
+        <Loader2 className="w-6 h-6 animate-spin" />
+      </div>
+    );
+  }
+  if (isStaff) return <>{children}</>;
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
+      <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center">
+        <Lock className="w-6 h-6 text-rose-400" />
+      </div>
+      <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+        {lang === 'ar' ? 'منطقة مخصصة للموظفين فقط' : 'Staff-only area'}
+      </h2>
+      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        {lang === 'ar'
+          ? 'تسجيل الدخول بحساب موظف (كاشير، أمين مخزون، مدير، أو مالك) مطلوب للوصول إلى هذه اللوحة.'
+          : 'Sign in with a staff account (cashier, inventory manager, admin, or owner) to access this portal.'}
+      </p>
+      {user && !isStaff && (
+        <p className="text-[11px] text-amber-500 font-semibold">
+          {lang === 'ar'
+            ? `أنت مسجل دخول كـ ${user.email ?? user.phone ?? ''} — هذا الحساب ليس حساب موظف.`
+            : `Signed in as ${user.email ?? user.phone ?? ''} — this is not a staff account.`}
+        </p>
+      )}
+      <button
+        onClick={() => setIsAuthModalOpen(true)}
+        className="px-5 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 hover:from-cyan-400 hover:to-blue-500 transition-all flex items-center gap-2 mx-auto"
+      >
+        <ShieldAlert className="w-4 h-4" />
+        {user
+          ? lang === 'ar' ? 'تسجيل الدخول بحساب موظف' : 'Sign in with staff account'
+          : lang === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
+      </button>
+    </div>
+  );
+};
 
 const MainContent: React.FC = () => {
   const {
@@ -295,14 +344,22 @@ const MainContent: React.FC = () => {
           </>
         )}
 
-        {/* View 2: Live Tracking View */}
+        {/* View 3: Live Tracking View */}
         {activeView === 'tracking' && <OrderTrackingView />}
 
-        {/* View 3: Dropshipping Operations Control Panel */}
-        {activeView === 'dropship_ops' && <DropshipOpsPortal />}
+        {/* View 4: Dropshipping Operations Control Panel (staff only) */}
+        {activeView === 'dropship_ops' && (
+          <StaffOnlyView>
+            <DropshipOpsPortal />
+          </StaffOnlyView>
+        )}
 
-        {/* View 4: Full Omnichannel Admin Suite (RBAC, Inventory, POS, AI Studio, Banner Studio, Settlements, Logs) */}
-        {activeView === 'admin' && <AdminPortal />}
+        {/* View 5: Full Omnichannel Admin Suite (RBAC, Inventory, POS, AI Studio, Banner Studio, Settlements, Logs) */}
+        {activeView === 'admin' && (
+          <StaffOnlyView>
+            <AdminPortal />
+          </StaffOnlyView>
+        )}
       </main>
 
       {/* Global Interactive Drawers & Modals */}
@@ -315,6 +372,7 @@ const MainContent: React.FC = () => {
       <PriceDropModal />
       <PosRegisterModal />
       <AiImageStudioModal />
+      <AuthModal />
       <CartToast />
       <CompatibilityFinder />
 
@@ -326,7 +384,9 @@ const MainContent: React.FC = () => {
 export default function App() {
   return (
     <StoreProvider>
-      <MainContent />
+      <AuthProvider>
+        <MainContent />
+      </AuthProvider>
     </StoreProvider>
   );
 }

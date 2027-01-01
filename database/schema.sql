@@ -194,6 +194,37 @@ CREATE OR REPLACE FUNCTION public.is_owner_or_admin() RETURNS BOOLEAN AS $$
   SELECT public.has_staff_role('owner') OR public.has_staff_role('admin');
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
+-- Auto-provision a public.profiles row whenever a new auth.users row is created.
+-- SECURITY DEFINER is required (trigger runs as supabase_auth_admin, which has
+-- no INSERT on public.profiles). EXECUTE is revoked from API roles — it is only
+-- reachable through the auth.users trigger, never as a public RPC.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, email, phone)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data ->> 'full_name', NEW.raw_user_meta_data ->> 'name'),
+    NEW.email,
+    NEW.phone
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.handle_new_user() TO supabase_auth_admin;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
 -- ==============================================================================
 -- 4. PRODUCT CATALOG
 -- ==============================================================================
